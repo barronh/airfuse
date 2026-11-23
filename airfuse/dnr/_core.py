@@ -28,7 +28,7 @@ import copy
 from sklearn.neighbors import KNeighborsRegressor
 
 
-def _isdelaunay(tgtx, X, n_jobs=None):
+def _isdelaunay(tgtx, X, n_jobs=None, verbose=0):
     """
     Find out which coordinates in X are Delaunay neighbors of tgtx. The
     Delaunay and Voronoi diagrams are dual graphs, where the Delaunay
@@ -44,6 +44,8 @@ def _isdelaunay(tgtx, X, n_jobs=None):
     X : array-like
         Array-like of shape (n_samples, k, n_features) or (k, n_features)
         * k is the number of neighbors to check (e.g, k=10 or k=30),
+    verbose: int
+        Level of verbosity for Parallel
 
     Returns
     -------
@@ -51,6 +53,8 @@ def _isdelaunay(tgtx, X, n_jobs=None):
         Array of shape (n_samples, k) where True if the point at the kth
         element is a Delaunay neighbor for the nth sammple
     """
+    import logging
+    logger = logging.getLogger('airfuse.dnr._isdelaunay')
     from scipy.spatial import Delaunay
     tgtx = np.array(tgtx, ndmin=2)
     X = np.array(X, ndmin=3)
@@ -64,9 +68,9 @@ def _isdelaunay(tgtx, X, n_jobs=None):
                 ns[i] += 1
 
         assert sum(ns) == n
-        print('_isdelaunay batch sizes', ns)
+        logger.info(f'batch sizes {ns}')
         se = np.cumsum([0] + ns)
-        with Parallel(n_jobs=n_jobs, verbose=10) as par:
+        with Parallel(n_jobs=n_jobs, verbose=verbose) as par:
             processed_list = par(
                 delayed(_isdelaunay)(tgtx[s:e], X[s:e], n_jobs=None)
                 for s, e in zip(se[:-1], se[1:])
