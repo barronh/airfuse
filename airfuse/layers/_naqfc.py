@@ -124,22 +124,39 @@ class naqfc(object):
                 dest = url.split('://')[1]
                 dest = f'{self.inroot}/{dest}'
                 if date > sdate and date < edate:
+                    logger.debug(f'download {url} to {dest}')
                     if os.path.exists(dest):
                         path = dest
                     else:
+                        # if download fails, try next
                         try:
                             os.makedirs(os.path.dirname(dest), exist_ok=True)
                             path, msg = urlretrieve(url, dest)
                         except Exception as e:
-                            logger.warning(str(e))
+                            logger.warning(str(e) + '; try next')
                             continue
-                    with xr.open_dataset(path, **self.kwds) as testf:
-                        reftime = pd.to_datetime(testf.time.values)
-                        logger.info(f'{path} time={reftime} target={date}')
-                        if reftime < date:
-                            return path
-                        logger.warning(f'{path} time={reftime} after {date}')
+                    try:
+                        cfsfxs = ['.bin', '.grib2']
+                        if any([path.endswith(sfx) for sfx in cfsfxs]):
+                            self.kwds['engine'] = 'cfgrib'
+                        else:
+                            self.kwds['engine'] = None
+                        # if download succeeds and file is unreadable, try next
+                        with xr.open_dataset(path, **self.kwds) as testf:
+                            reftime = pd.to_datetime(testf.time.values)
+                            edate = reftime + h72
+                            imsg = path
+                            imsg += f' time={reftime},{edate} target={date}'
+                            if date >= reftime and date <= edate:
+                                return path
+                            logger.debug(imsg)
+                    except Exception as e:
+                        logger.warning(str(e) + '; try next')
+                else:
+                    dmsg = f'{date} not between {sdate} and {edate} for {url}'
+                    logger.debug(dmsg)
         else:
+            logger.critical('Unable to retrieve any above NAQFC file')
             raise IOError('not found')
 
     def open(self, date, fdates=None):
@@ -163,6 +180,7 @@ class naqfc(object):
         import pandas as pd
         import xarray as xr
         path = self.acquire(date, fdates=fdates)
+        logger.info(f'{path} for {date}')
         f = xr.open_dataset(path, **self.kwds)
         reftime = f.time
         time = reftime + f.step - pd.to_timedelta('1800s')
@@ -254,7 +272,7 @@ class naqfc(object):
             if 'valid_time' in outvar.coords:
                 outvar = outvar.drop_vars('valid_time')
         else:
-            logger.error(f'Nowcast is not compatible with {self.spc}')
+            logger.critical(f'Nowcast is not compatible with {self.spc}')
             assert nowcast is False
 
         outvar.name = self.name
