@@ -14,11 +14,11 @@ _debug = False
 # ]
 # colors = [mc.to_hex(c) for c in np.array(colors) / 256]
 _colors = [
-    '#009500',
+    '#009500', '#009500',
     '#98cb00', '#fefe98', '#fefe00', '#fecb00', '#f69800', '#fe0000',
-    '#d50092'
+    '#d50092', '#d50092'
 ]
-_edges = [-5, 10, 20, 30, 50, 70, 90, 120, 1000]
+_edges = [-float('inf'), -5, 10, 20, 30, 50, 70, 90, 120, 1000, float('inf')]
 spc = 'pm25'
 date = pd.to_datetime('2025-01-09T11')
 ylim = (1.15e6, 1.25e6)
@@ -97,7 +97,7 @@ def test_airnowonly():
         ds = xr.open_dataset(ncpath)
         to_geojson(
             jpath, x=ds.x, y=ds.y, z=ds['mod_bc'][0], crs=ds.crs_proj4,
-            edges=_edges, colors=_colors, under=_colors[0], over=_colors[-1],
+            edges=_edges, colors=_colors,
             description=ds.description
         )
         if _debug:
@@ -185,7 +185,7 @@ def test_fullexample():
         ds = xr.open_dataset(ncpath)
         to_geojson(
             jpath, x=ds.x, y=ds.y, z=ds['mod_bc'][0], crs=ds.crs_proj4,
-            edges=_edges, colors=_colors, under=_colors[0], over=_colors[-1],
+            edges=_edges, colors=_colors,
             description=ds.description
         )
         if _debug:
