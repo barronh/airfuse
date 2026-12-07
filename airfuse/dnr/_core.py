@@ -94,7 +94,7 @@ def _isdelaunay(tgtx, X, n_jobs=None, verbose=0):
         tric = Delaunay(newxy)
         tri_indicies, tri_neighbors = tric.vertex_neighbor_vertices
         cidx = tri_neighbors[tri_indicies[k]:tri_indicies[k + 1]]
-        isdn[i] = np.in1d(didx, cidx)
+        isdn[i] = np.isin(didx, cidx)
 
     # if there are not neighbors, then you are in the same cell
     # In that case, closest three should be used have 100%
@@ -256,6 +256,13 @@ class DelaunayNeighborsRegressor(KNeighborsRegressor):
         self : KNeighborsRegressor
             The fitted k-nearest neighbors regressor.
         """
+        if hasattr(y, 'columns'):
+            self.feature_names_out_ = y.columns
+        elif y.ndim > 1:
+            self.feature_names_out_ = [f'yhat_{i}' for i in range(y.shape[1])]
+        else:
+            self.feature_names_out_ = ['yhat']
+
         super().fit(X, y)
         if sample_weight is None:
             self._wgt = sample_weight
@@ -323,6 +330,14 @@ class DelaunayNeighborsRegressor(KNeighborsRegressor):
             y_pred = y_pred.ravel()
 
         return y_pred
+
+    def predict_dataframe(self, X):
+        """
+        Returns predict result with column names. See predict for more details.
+        """
+        import pandas as pd
+        v = self.predict(X)
+        return pd.DataFrame(v, columns=self.feature_names_out_)
 
 
 class GroupedDelaunayNeighborsRegressor(DelaunayNeighborsRegressor):
