@@ -29,7 +29,8 @@ hyp = (dx**2 + dy**2)**.5
 xkeys = ['x', 'y']
 ykeys = ['z', 'mod']
 # Convert ds to dataframe
-df = ds.stack(p=xkeys).to_dataframe().reset_index(drop=True)
+df = ds.stack(p=xkeys, create_index=False).to_dataframe()
+df = df.reset_index(drop=True)
 
 # %
 # Sample Networks
