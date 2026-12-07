@@ -50,7 +50,8 @@ class airnowapi(obs):
         if os.path.exists(outpath):
             return pd.read_csv(outpath)
         bboxstr = '{},{},{},{}'.format(*self.bbox)
-        pcode = {'pm25': 'PM25', 'ozone': 'O3', 'o3': 'O3'}[self.spc]
+        pcodes = {'pm25': 'PM25', 'ozone': 'O3', 'o3': 'O3', 'pm10': 'PM10'}
+        pcode = pcodes[self.spc]
         montype = self.montype
         if montype is None:
             now = pd.to_datetime('now').floor('1h')

@@ -77,7 +77,7 @@ class obs:
         logger = logging.getLogger(f'airfuse.{self.__class__}')
 
         spc = self.spc
-
+        date = pd.to_datetime(date)
         if self.nowcast:
             from ..utils import pmnowcast, o3nowcast
             if spc == 'pm25':
