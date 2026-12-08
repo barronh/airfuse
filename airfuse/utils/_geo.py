@@ -1,7 +1,9 @@
-def to_geopandas(x, y, z, crs, edges, colors, labels=None, empty=True):
+def to_geopandas(
+    x, y, z, crs, edges, colors, labels=None, empty=True, add_stats=True
+):
     """
     Converts z into a set of polygons that are returned as a geopandas
-    GeoDataFrame
+    GeoDataFrame.
 
     Inspired by
     http://geoexamples.blogspot.com/2013/08/creating-vectorial-isobands-with-
@@ -25,24 +27,34 @@ def to_geopandas(x, y, z, crs, edges, colors, labels=None, empty=True):
         Labels (n) of intervals
     empty : bool
         If True (default), keep empty polygons
+    add_stats : bool
+        If True, add zmin, zmax and count showing pixel stats within the
+        contour object.
 
     Returns
     -------
     gdf : geopandas.GeoDataFrame
         Contains 1 row for each interval between edges, including rows with
         empty Polygons
+
+    Notes
+    -----
+    Currently using contourpy to generated filled contours. That creates half-
+    open intervals where the lower edge is z > lower_bound and the upper edge
+    is z <= upper_bound (lb < z <= ub). This may cause some confusion because
+    BoundaryNorm uses half-open interval in the other direction (lb <= z < ub).
+    In practice, any differences should be hard to discern.
     """
-    import geopandas as gpd
+    import numpy as np
+    from contourpy import contour_generator
     import pandas as pd
     from shapely import GeometryType, from_ragged_array, unary_union, wkt
     from shapely.geometry import box
-    from contourpy import contour_generator
+    import geopandas as gpd
     import logging
     import matplotlib.colors as mc
+
     logger = logging.getLogger('airfuse.utils.to_geopandas')
-    minv = float(z.min())
-    maxv = float(z.max())
-    inf = float('inf')
     nc = len(colors)
     assert (nc + 1) == len(edges)
     if labels is not None:
@@ -53,29 +65,37 @@ def to_geopandas(x, y, z, crs, edges, colors, labels=None, empty=True):
             lo = edges[i]
             hi = edges[i + 1]
             if lo == float('-inf'):
-                labels.append(f'<{hi}')
+                labels.append(f'<={hi}')
             elif hi == float('inf'):
-                labels.append(f'>={lo}')
+                labels.append(f'>{lo}')
             else:
-                labels.append(f'{lo} <= z < {hi}')
+                labels.append(f'{lo} < z <= {hi}')
 
+    # Generate reusable contour generator object
+    cont_gen = contour_generator(
+        z=z, x=x, y=y, fill_type="ChunkCombinedOffsetOffset"
+    )
     # Each contour color is represented by a multipolygon
+    # from cont_gen
     mpolys = []
     for i in range(nc):
+        upper = edges[i + 1]
+        lower = edges[i]
         mylbl = labels[i]
-        if edges[i] == -inf:
-            lower = minv
-        else:
-            lower = edges[i]
-        if edges[i + 1] == inf:
-            upper = maxv
-        else:
-            upper = edges[i + 1]
         mycolor = mc.to_hex(colors[i])
+        irec = dict(
+            label=mylbl, OGR_STYLE=f'BRUSH(fc:{mycolor})',
+            lower=lower, upper=upper, fill=mycolor
+        )
+        if add_stats:
+            curz = np.asarray(z)
+            curz = curz[(curz > lower) & (curz <= upper)]
+            if curz.size == 0:
+                irec.update(count=0, zmin=float('nan'), zmax=float('nan'))
+            else:
+                irec.update(count=curz.size, zmin=curz.min(), zmax=curz.max())
+
         try:
-            cont_gen = contour_generator(
-                z=z, x=x, y=y, fill_type="ChunkCombinedOffsetOffset"
-            )
             # Chunk combined offset offset has only on set of values for
             # three categories points, offsets, outer_offsets
             pts, offs, outoffs = cont_gen.filled(
@@ -85,7 +105,7 @@ def to_geopandas(x, y, z, crs, edges, colors, labels=None, empty=True):
             if pts[0] is None:
                 logger.info(f'No polygon for {mylbl}')
                 if empty:
-                    mply = wkt.loads('POLYGON EMPTY')
+                    irec['geometry'] = wkt.loads('POLYGON EMPTY')
                 else:
                     continue
             else:
@@ -93,12 +113,9 @@ def to_geopandas(x, y, z, crs, edges, colors, labels=None, empty=True):
                 ropts = GeometryType.POLYGON, pts[0], (offs[0], outoffs[0])
                 polygons = from_ragged_array(*ropts)
                 # The resulting polygons are combined into a multipolygon
-                mply = unary_union(polygons)
+                irec['geometry'] = unary_union(polygons)
             # And stored with metadata for the geopandas.GeoDataFrame
-            mpolys.append(dict(
-                label=mylbl, geometry=mply, OGR_STYLE=f'BRUSH(fc:{mycolor})',
-                lower=lower, upper=upper, color=mycolor,
-            ))
+            mpolys.append(irec)
         except Exception as e:
             logger.warning(f'*Lost polygon for {mylbl}: {str(e)}')
 
@@ -108,7 +125,7 @@ def to_geopandas(x, y, z, crs, edges, colors, labels=None, empty=True):
         gdf = gpd.GeoDataFrame([
             dict(
                 label='BLANK', OGR_STYLE=f'BRUSH(fc:{mycolor})',
-                lower=nan, upper=nan, color=mycolor
+                lower=nan, upper=nan, fill=mycolor
             )
         ], geometry=[box(x.min(), y.min(), x.max(), y.max())], crs=crs)
     else:
@@ -121,6 +138,9 @@ def to_geopandas(x, y, z, crs, edges, colors, labels=None, empty=True):
             df.drop('geometry', axis='columns'), geometry=df['geometry'],
             crs=crs
         )
+
+    gdf['fill-opacity'] = 0.7
+    gdf['stroke-width'] = 0
     return gdf
 
 
@@ -167,7 +187,11 @@ def to_geojson(
     if simplify is not None:
         if verbose > 0:
             logging.info('Simplify')
-        gdf['geometry'] = gdf['geometry'].simplify(simplify)
+        if hasattr(gdf['geometry'], 'simplify_coverage'):
+            # newer method has gap prevention
+            gdf['geometry'] = gdf['geometry'].simplify_coverage(simplify)
+        else:
+            gdf['geometry'] = gdf['geometry'].simplify(simplify)
     driver_opts = {
         'driver': 'GeoJSON',
         'COORDINATE_PRECISION': 7
