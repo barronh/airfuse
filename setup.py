@@ -39,4 +39,7 @@ setuptools.setup(
         "nna_methods>=0.6.0",
         "cfgrib", "eccodes>=1.2", "ecmwflibs",
     ],
+    extras_require={
+        "geo": ["geopandas", "shapely"]
+    }
 )
