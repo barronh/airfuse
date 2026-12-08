@@ -237,6 +237,14 @@ class DelaunayNeighborsRegressor(KNeighborsRegressor):
 
         self.delaunay_weights = delaunay_weights
 
+    @property
+    def feature_names_out_(self):
+        if hasattr(self, '_feature_names_out'):
+            return self._feature_names_out
+        else:
+            emsg = 'feature_names_out_ cannot be accessed until model is fit'
+            raise AttributeError(emsg)
+
     def fit(self, X, y, sample_weight=None, groups=None):
         """Fit the k-nearest neighbors regressor from the training dataset.
 
@@ -257,11 +265,11 @@ class DelaunayNeighborsRegressor(KNeighborsRegressor):
             The fitted k-nearest neighbors regressor.
         """
         if hasattr(y, 'columns'):
-            self.feature_names_out_ = y.columns
+            self._feature_names_out = y.columns
         elif y.ndim > 1:
-            self.feature_names_out_ = [f'yhat_{i}' for i in range(y.shape[1])]
+            self._feature_names_out = [f'yhat_{i}' for i in range(y.shape[1])]
         else:
-            self.feature_names_out_ = ['yhat']
+            self._feature_names_out = ['yhat']
 
         super().fit(X, y)
         if sample_weight is None:
