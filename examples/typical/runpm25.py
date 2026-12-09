@@ -219,7 +219,7 @@ if nowcast:
     # old pm25 aqi cutpoints EPA 454/B-18-007 September 2018
     edges = [-inf, 0, 12, 35.5, 55.5, 150.5, 250.5, 255, inf]
     # new pm25 aqi cutpoints EPA-454/B-24-002 May 2024
-    edges = [-inf, 0, 9, 35.5, 55.5, 125.5, 225.5, 255, inf]
+    edges = [-inf, 0, 9, 35.5, 55.5, 125.5, 225.5, 325.4, inf]
 else:
     # AirNowTech 1h Color Scale as of 2026-06-25
     colors = [
