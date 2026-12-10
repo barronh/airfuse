@@ -9,9 +9,9 @@ import logging
 from airfuse.layers import naqfc
 from airfuse.points import airnowapi
 from airfuse.utils import addattrs, to_geojson
-from airfuse import dnr
 # Used for Cross-Validation
 from sklearn.model_selection import KFold, cross_val_predict
+from sklearn.neighbors import KNeighborsRegressor
 
 # %
 # User Configuration
@@ -49,6 +49,8 @@ logging.info(f'n_jobs={n_jobs}')
 # %
 # Open Model Instance
 # -------------------
+# For PM10, the only value is the grid as a target for predictions.
+# 
 
 logging.info('Loading NAQFC')
 mod = naqfc('pm25', nowcast=False)  # ignoring data, so don't nowcast...
@@ -73,10 +75,9 @@ logger.info(f'- AirNow : groups=0 sample_weight=1 n={obdf.shape[0]}')
 # function is simple. All obs within a grid are equally close, so not
 # allowing distance closer than 1250m (1/4 of a grid cell)
 
-anmindist = 1250 # approximately 1/4 grid cell in meters 
-regr = dnr.DelaunayNeighborsRegressor(
-    n_jobs=n_jobs, n_neighbors=10, delaunay_weights="none",
-    weights=lambda d: np.maximum(d, anmindist)**-5
+anmindist = 1250 # approximately 1/4 grid cell in meters
+regr = KNeighborsRegressor(
+    n_neighbors=10, weights=lambda d: np.maximum(d, anmindist)**-5, n_jobs=n_jobs
 )
 
 # %
@@ -103,8 +104,7 @@ obdf['obs_idw_cv'] = regr.predict(obdf[xkeys])
 logging.info('Start target application')
 tgtdf = modvar.to_dataframe(name='mod')[[]]
 tgtX = tgtdf.index.to_frame()[['x', 'y']]
-pred = regr.predict_dataframe(tgtX)
-tgtdf['obs_idw'] = pred['yhat'].values
+tgtdf['obs_idw'] = regr.predict(tgtX)
 
 # %
 # Save Outputs
