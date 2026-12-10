@@ -1,5 +1,6 @@
 def to_geopandas(
-    x, y, z, crs, edges, colors, labels=None, empty=True, add_stats=True
+    x, y, z, crs, edges, colors, labels=None, empty=True, add_stats=True,
+    units=None
 ):
     """
     Converts z into a set of polygons that are returned as a geopandas
@@ -30,6 +31,8 @@ def to_geopandas(
     add_stats : bool
         If True, add zmin, zmax and count showing pixel stats within the
         contour object.
+    units : str
+        Unit
 
     Returns
     -------
@@ -78,6 +81,7 @@ def to_geopandas(
     # Each contour color is represented by a multipolygon
     # from cont_gen
     mpolys = []
+    units = units or getattr(z, 'attrs', {}).get('units', None)
     for i in range(nc):
         upper = edges[i + 1]
         lower = edges[i]
@@ -87,6 +91,8 @@ def to_geopandas(
             label=mylbl, OGR_STYLE=f'BRUSH(fc:{mycolor})',
             lower=lower, upper=upper, fill=mycolor
         )
+        if units is not None:
+            irec['units'] = units
         if add_stats:
             curz = np.asarray(z)
             curz = curz[(curz > lower) & (curz <= upper)]
@@ -200,3 +206,55 @@ def to_geojson(
         driver_opts['DESCRIPTION'] = description
 
     gdf.to_file(outpath, **driver_opts)
+
+
+def colorbar_from_geo(gf, **cbar_kwds):
+    """
+    This utility constructs a colorbar from a geopandas.GeoDataFrame that
+    was built with AirFuse utilties to_geopandas or to_geojson
+
+    Arguments
+    ---------
+    gf : geopandas.GeoDataFrame
+        gf must have contour Polygons or MultiPolygons with two required
+        properties (fill and lower) and one optional property (units).
+        - fill is the color of contour shape
+        - lower is the lower cutoff for that polygon
+        - upper (not required) is assumed to be the next layers lower.
+        If units is available and label is not in cbar_kwds, units will
+        be used as the cbar_kwds label
+    cbar_kwds : dict
+        Passed as keywords to plt.colorbar
+
+    Returns
+    -------
+    cbar : matplotlib.colorbar.Colorbar
+        Colorbar
+
+    Example
+    -------
+    import geopandas as gpd
+    import airfuse.utils as afu
+
+    gpath = 'outputs/20261109/AirFuse.2026-11-09T12Z_PM10.geojson'
+    gf = gpd.read_file(gpat)
+    ax = gf.plot(color=gf['fill'])
+    afu.colorbar_from_geo(gf, ax=ax, extend='both')
+    """
+    import matplotlib as mpl
+    import matplotlib.pyplot as plt
+
+    lf = gf[['lower', 'fill']].dropna().sort_values('lower')
+    cmap, norm = mpl.colors.from_levels_and_colors(
+        lf['lower'].tolist(), lf['fill'].tolist()[:-1]
+    )
+    cmap.set_under(gf['fill'].iloc[0])
+    cmap.set_over(gf['fill'].iloc[-1])
+
+    if cbar_kwds is None:
+        cbar_kwds = {}
+        if 'units' in gf.columns:
+            cbar_kwds['label'] = str(gf['units'].first())
+    sm = mpl.cm.ScalarMappable(cmap=cmap, norm=norm)
+    cbar = plt.colorbar(sm, **cbar_kwds)
+    return cbar
