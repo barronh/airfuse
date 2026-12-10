@@ -27,6 +27,7 @@ date = pd.to_datetime('2026-11-09T12')
 # lag = pd.to_timedelta('1.25h')
 # date = (pd.to_datetime('now', utc=True) - lag).floor('1h').tz_convert(None)
 ncpath = f'outputs/{date:%Y%m%d/AirFuse.%Y-%m-%dT%H}Z_PM10.nc'
+csvpath = f'outputs/{date:%Y%m%d/AirFuse.%Y-%m-%dT%H}Z_PM10_CV.csv'
 jpath = f'outputs/{date:%Y%m%d/AirFuse.%Y-%m-%dT%H}Z_PM10.geojson'
 logpath = f'outputs/{date:%Y%m%d/AirFuse.%Y-%m-%dT%H}Z_PM10.log'
 n_jobs = 32
@@ -122,6 +123,7 @@ tgtds['obs_idw'].attrs.update(modvar.attrs)
 addattrs(tgtds, units=modvar.units)
 tgtds.attrs['crs_proj4'] = modvar.crs_proj4
 tgtds.to_netcdf(ncpath)
+obdf.to_csv(csvpath)
 
 # Save the results as a GeoJSON file
 logging.info('Saving result as GeoJSON')

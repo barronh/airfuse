@@ -34,6 +34,7 @@ if dust == 'ignore':
 else:
     sfx = f'_PM25_{dust}'
 ncpath = f'outputs/{date:%Y%m%d/AirFuse.%Y-%m-%dT%H}Z{sfx}.nc'
+csvpath = f'outputs/{date:%Y%m%d/AirFuse.%Y-%m-%dT%H}Z{sfx}_CV.csv'
 jpath = f'outputs/{date:%Y%m%d/AirFuse.%Y-%m-%dT%H}Z{sfx}.geojson'
 logpath = f'outputs/{date:%Y%m%d/AirFuse.%Y-%m-%dT%H}Z{sfx}.log'
 n_jobs = 32
@@ -196,15 +197,16 @@ outtypes['mod'] = np.float32
 tgtds = tgtdf.astype(outtypes).to_xarray()
 tgtds['obsx'] = obdf['x'].to_xarray()
 tgtds['obsy'] = obdf['y'].to_xarray()
-tgtds['obs'] = obdf['obs'].to_xarray()
-tgtds['groups'] = obdf['groups'].to_xarray()
+xgrp = obdf['groups'].to_xarray()
+tgtds['obs'] = obdf['obs'].to_xarray().where(xgrp == 0)  # Mask out PurpleAir
+tgtds['groups'] = xgrp
 tgtds['sample_weight'] = obdf['sample_weight'].to_xarray()
 tgtds['mod_bbc_cv'] = obdf['mod_bbc_cv'].to_xarray()
 tgtds['mod'].attrs.update(modvar.attrs)
 addattrs(tgtds, units=modvar.units)
 tgtds.attrs['crs_proj4'] = modvar.crs_proj4
 tgtds.rename(index='obsn').to_netcdf(ncpath)
-
+obdf.query('groups == 0').to_csv(csvpath)
 logger.info(f'Completed AirFuse {pd.to_datetime("now")}')
 
 # Save the results as a GeoJSON file
