@@ -119,12 +119,12 @@ def get_cmap_and_norm(spc, scale):
     over = '#00000000'
     if cl['levels'][0] == -inf:
         under = cl['colors'][0]
-        start += 1
-    if cl['levels'][-1] == -inf:
+        start = 1
+    if cl['levels'][-1] == inf:
         over = cl['colors'][-1]
         end = -1
     cmap, norm = mc.from_levels_and_colors(
-        cl['colors'][start:end], cl['levels'][start:end]
+        cl['levels'][start:end], cl['colors'][start:end]
     )
     cmap.set_under(under)
     cmap.set_over(over)
