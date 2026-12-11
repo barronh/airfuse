@@ -32,14 +32,36 @@ setuptools.setup(
         "Development Status :: 4 - Beta",
         "Operating System :: OS Independent",
     ],
-    python_requires='>=3.6',
+    python_requires='>=3.9',
     install_requires=[
-        "xarray>=2023.11.0", "pandas>=1.1.5", "numpy>=1.19.5", "scipy>=1.5.4",
-        "netCDF4>=1.5.8,!=1.7.0,!=1.7.1", "pyproj>=2.6.1", "pyrsig",
-        "nna_methods>=0.6.0",
+        # ecmwf packages are specific only to the extent that installing
+        # them seems to fail their own tests.
         "cfgrib", "eccodes>=1.2", "ecmwflibs",
+        "numpy>=1.19.5",
+        "scipy>=1.5.4",
+        # Specific netCDF version had opendap issues, which likely
+        # don't affect AirFuse anymore, but exclusions remain
+        "netCDF4>=1.5.8,!=1.7.0,!=1.7.1",
+        # Version requirements for pandas are feature requirements
+        "pandas>=1.1.5",
+        "pyproj>=2.6.1",
+        "pyrsig",
+        "scikit-learn",
+        # Version requirements for xarray are feature requirements
+        "xarray>=2023.11.0",
     ],
     extras_require={
-        "geo": ["geopandas", "shapely"]
+        "geo": [
+            # Exporting geojsons requires geopandas and shapely
+            "geopandas", "shapely"
+        ],
+        "geo-nogap": [
+            # Simplified geojsons can have visible gaps, which are addressed
+            # in geopandas by the simplify_coverage method added in version
+            # 1.1.0 that requires shapely 2.1 or greater. Because these
+            # versions are not easily available for older Python versions,
+            # airfuse preserves the potential gappy option.
+            "geopandas>=1.1.0", "shapely>=2.1"
+         ]
     }
 )
